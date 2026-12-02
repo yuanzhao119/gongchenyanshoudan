@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>工程竣工验收单</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #e9edf2;
+    font-family: "宋体", SimSun, "Songti SC", serif;
+    color: #000;
+    padding: 24px 16px 60px;
+  }
+
+  /* ===== 工具栏 ===== */
+  .toolbar {
+    position: sticky; top: 0; z-index: 100;
+    display: flex; flex-wrap: wrap; gap: 10px;
+    align-items: center; justify-content: center;
+    max-width: 794px; margin: 0 auto 18px;
+    padding: 10px 14px;
+    background: rgba(255,255,255,.94);
+    border: 1px solid #dfe4ea; border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.06);
+  }
+  .toolbar button {
+    padding: 8px 18px; font-size: 14px; font-family: inherit;
+    color: #fff; background: #2f6fed; border: none;
+    border-radius: 6px; cursor: pointer; transition: .15s;
+  }
+  .toolbar button:hover { background: #1f5bdb; }
+  .toolbar button:active { transform: translateY(1px); }
+  .toolbar button.ghost { background: #fff; color: #2f6fed; border: 1px solid #b9cdf7; }
+  .toolbar button.ghost:hover { background: #f0f5ff; }
+  .toolbar .hint {
+    flex-basis: 100%; text-align: center;
+    font-size: 12px; color: #7d8794; margin-top: 2px;
+  }
+
+  /* ===== A4 纸张 ===== */
+  .page {
+    width: 210mm; min-height: 297mm;
+    margin: 0 auto; padding: 20mm;
+    background: #fff;
+    box-shadow: 0 4px 24px rgba(0,0,0,.12);
+  }
+
+  /* ===== 标题 ===== */
+  .doc-title {
+    margin: 0 0 6mm;
+    font-family: "黑体", SimHei, "Microsoft YaHei", sans-serif;
+    font-size: 22pt; font-weight: 700;
+    letter-spacing: 6pt; text-align: center;
+    line-height: 1.35; outline: none;
+  }
+
+  /* ===== 表格 ===== */
+  .form-table {
+    width: 100%; border-collapse: collapse; table-layout: fixed;
+  }
+  .form-table td {
+    border: 1px solid #000; padding: 5pt 6pt;
+    font-size: 12pt; line-height: 1.5;
+    vertical-align: middle; word-break: break-word; outline: none;
+  }
+  .form-table td.label { text-align: center; white-space: nowrap; }
+  .form-table p { margin: 0; line-height: 1.6; }
+
+  .form-table td.owner-cell { position: relative; vertical-align: middle; }
+  .owner-cell .sign-ok {
+    position: absolute;
+    top: calc(5pt + 1.6em);
+    left: 6pt; right: 6pt; margin: 0;
+  }
+  .owner-cell .sign-line { margin: 0; }
+
+  [contenteditable="true"] { transition: background .15s; }
+  [contenteditable="true"]:hover { background: #f7fbff; }
+  [contenteditable="true"]:focus { background: #fff; box-shadow: inset 0 0 0 1px #7aa7ff; }
+
+  /* ===== 下拉组件 ===== */
+  .dd { position: relative; }
+  .dd-display { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; }
+  .dd-text { flex: 1 1 auto; min-height: 1.5em; font-size: 12pt; line-height: 1.6; outline: none; }
+  .dd-text.placeholder { color: #9aa3ad; }
+  .dd-arrow {
+    flex: 0 0 auto; margin-top: 7px; width: 0; height: 0;
+    border-left: 5px solid transparent; border-right: 5px solid transparent;
+    border-top: 6px solid #555; transition: transform .18s;
+  }
+  .dd.open .dd-arrow { transform: rotate(180deg); }
+  .dd-list {
+    position: absolute; z-index: 50; top: calc(100% + 6px);
+    left: -6px; right: -6px; max-height: 300px; overflow-y: auto;
+    margin: 0; padding: 4px 0; list-style: none;
+    background: #fff; border: 1px solid #b9c3cf; border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.16); display: none;
+  }
+  .dd.open .dd-list { display: block; }
+  .dd-list li { padding: 8px 12px; font-size: 11pt; line-height: 1.6; cursor: pointer; }
+  .dd-list li:hover { background: #eef4ff; }
+  .dd-list li.selected { background: #e3eeff; }
+  .dd-list li + li { border-top: 1px solid #eef1f5; }
+
+  /* ===== 打印：保留 .page padding，@page margin 置 0，与屏幕完全一致 ===== */
+  @media print {
+    @page { size: A4 portrait; margin: 0; }
+    html, body { background: #fff; padding: 0; margin: 0; }
+    .toolbar { display: none !important; }
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 0;
+      padding: 20mm;
+      box-shadow: none;
+    }
+    [contenteditable="true"]:hover,
+    [contenteditable="true"]:focus { background: transparent; box-shadow: none; }
+    .dd-arrow, .dd-list { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button id="btnWord">下载 Word</button>
+  <button id="btnPdf" class="ghost" title="在打印对话框中选择「另存为 PDF」">下载 PDF</button>
+  <button id="btnPrint" class="ghost">打印</button>
+  <div class="hint">表格中所有文字均可点击直接编辑；工程内容可点击下拉选择</div>
+</div>
+
+<div class="page" id="page">
+  <h1 class="doc-title" contenteditable="true" spellcheck="false">工程竣工验收单</h1>
+
+  <table class="form-table" id="formTable">
+    <colgroup>
+      <col style="width:2.8cm">
+      <col style="width:5.7cm">
+      <col style="width:2.8cm">
+      <col style="width:5.7cm">
+    </colgroup>
+    <tbody>
+      <tr>
+        <td class="label" contenteditable="true" spellcheck="false">工程名称</td>
+        <td contenteditable="true" spellcheck="false"></td>
+        <td class="label" contenteditable="true" spellcheck="false">施工单位</td>
+        <td contenteditable="true" spellcheck="false"></td>
+      </tr>
+      <tr>
+        <td class="label" contenteditable="true" spellcheck="false">开工日期</td>
+        <td contenteditable="true" spellcheck="false"></td>
+        <td class="label" contenteditable="true" spellcheck="false">竣工日期</td>
+        <td contenteditable="true" spellcheck="false"></td>
+      </tr>
+      <tr>
+        <td class="label" contenteditable="true" spellcheck="false">工程内容</td>
+        <td colspan="3">
+          <div class="dd" id="dd">
+            <div class="dd-display" id="ddDisplay">
+              <div class="dd-text placeholder" contenteditable="true" spellcheck="false" id="ddText">请选择工程内容</div>
+              <span class="dd-arrow" id="ddArrow"></span>
+            </div>
+            <ul class="dd-list" id="ddList"></ul>
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td class="label" contenteditable="true" spellcheck="false">建设单位</td>
+        <td colspan="3" class="owner-cell" contenteditable="true" spellcheck="false">
+          <p class="sign-ok">竣工验收合格</p>
+          <p class="sign-line">签字：&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;盖章：</p>
+        </td>
+      </tr>
+      <tr>
+        <td class="label" contenteditable="true" spellcheck="false">施工单位</td>
+        <td colspan="3" contenteditable="true" spellcheck="false">
+          <p>签字：&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;盖章：</p>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const OPTIONS = [
+    '分层夯实回填沟槽、恢复机动车道及人行道采用沥青混凝土及面包砖。本工程已按设计及规范完成，路面平整、接茬顺直、无沉陷，工完场清。',
+    '分层夯实回填沟槽、恢复机动车道及人行道采用连锁块及面包砖。本工程已按设计及规范完成，路面平整、接茬顺直、无沉陷，工完场清。',
+    '分层夯实回填沟槽、恢复机动车道及人行道采用冷补料及面包砖。本工程已按设计及规范完成，路面平整、接茬顺直、无沉陷，工完场清。',
+    '分层夯实回填沟槽、恢复机动车道采用沥青混凝土。本工程已按设计及规范完成，路面平整、接茬顺直、无沉陷，工完场清。',
+    '分层夯实回填沟槽、恢复机动车道采用连锁块。本工程已按设计及规范完成，路面平整、接茬顺直、无沉陷，工完场清。',
+    '分层夯实回填沟槽、恢复机动车道采用冷补料。本工程已按设计及规范完成，路面平整、接茬顺直、无沉陷，工完场清。',
+    '分层夯实回填沟槽、恢复便道砖路面。本工程已按设计及规范完成，路面平整、接茬顺直、无沉陷，工完场清。'
+  ];
+
+  const dd      = document.getElementById('dd');
+  const ddText  = document.getElementById('ddText');
+  const ddArrow = document.getElementById('ddArrow');
+  const ddList  = document.getElementById('ddList');
+  const display = document.getElementById('ddDisplay');
+
+  OPTIONS.forEach(function (text) {
+    const li = document.createElement('li');
+    li.textContent = text;
+    ddList.appendChild(li);
+  });
+  const items = Array.prototype.slice.call(ddList.children);
+
+  function openDD() { dd.classList.add('open'); }
+  function closeDD() { dd.classList.remove('open'); }
+  function toggleDD() { dd.classList.contains('open') ? closeDD() : openDD(); }
+
+  function selectItem(li) {
+    ddText.textContent = li.textContent;
+    ddText.classList.remove('placeholder');
+    items.forEach(function (x) { x.classList.toggle('selected', x === li); });
+    closeDD();
+    scheduleFit();
+  }
+
+  display.addEventListener('click', function (e) {
+    if (e.target === ddArrow || e.target === display) toggleDD();
+  });
+  ddText.addEventListener('click', function () {
+    if (!dd.classList.contains('open')) openDD();
+  });
+  ddText.addEventListener('keydown', function (e) {
+    closeDD();
+    if (e.key === 'Escape') ddText.blur();
+  });
+  items.forEach(function (li) {
+    li.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    li.addEventListener('click', function () { selectItem(li); });
+  });
+  document.addEventListener('click', function (e) {
+    if (!dd.contains(e.target)) closeDD();
+  });
+  ddText.addEventListener('paste', function (e) {
+    e.preventDefault();
+    const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+    document.execCommand('insertText', false, text);
+  });
+
+  /* ======================= 行高自适应 ======================= */
+  const page  = document.getElementById('page');
+  const table = document.getElementById('formTable');
+  const rows  = table.rows;
+  const title = document.querySelector('.doc-title');
+
+  let fitTimer = null;
+
+  function fitRows() {
+    table.style.height = '';
+    for (let i = 0; i < rows.length; i++) rows[i].style.height = '';
+
+    const cs        = getComputedStyle(page);
+    const padTop    = parseFloat(cs.paddingTop)    || 0;
+    const padBottom = parseFloat(cs.paddingBottom) || 0;
+    const innerH    = page.clientHeight - padTop - padBottom;
+
+    const tCs    = getComputedStyle(title);
+    const titleH = title.getBoundingClientRect().height +
+                   (parseFloat(tCs.marginBottom) || 0);
+
+    /* 预留 5px 安全余量（原 2px 偏紧，Word/打印易溢出） */
+    const targetH = innerH - titleH - 5;
+    if (targetH <= 0) return;
+
+    const nat = [0, 1, 2].map(function (i) {
+      return rows[i].getBoundingClientRect().height;
+    });
+    const natSum    = nat.reduce(function (a, b) { return a + b; }, 0);
+    const target012 = natSum * 1.7;
+
+    nat.forEach(function (h, idx) {
+      rows[idx].style.height = (h * 1.7) + 'px';
+    });
+
+    table.style.height = targetH + 'px';
+
+    const rest = targetH - target012;
+    if (rest > 0) {
+      rows[3].style.height = (rest / 2) + 'px';
+      rows[4].style.height = (rest / 2) + 'px';
+    }
+  }
+
+  function scheduleFit() {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(fitRows, 50);
+  }
+
+  page.addEventListener('input', scheduleFit);
+  window.addEventListener('resize', scheduleFit);
+  if (window.ResizeObserver) new ResizeObserver(scheduleFit).observe(page);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleFit);
+  window.addEventListener('load', scheduleFit);
+  setTimeout(fitRows, 0);
+  setTimeout(fitRows, 200);
+
+  /* ======================= Word 导出（修正列宽/对齐/间距） ======================= */
+  function buildWordHTML() {
+    const heights = Array.prototype.map.call(rows, function (r) {
+      return (r.getBoundingClientRect().height * 0.75).toFixed(1);
+    });
+
+    const titleHTML = title.innerHTML;
+    const c = Array.prototype.map.call(rows, function (r) {
+      return Array.prototype.slice.call(r.cells);
+    });
+
+    const contentHTML = ddText.innerHTML;
+    const okHTML      = document.querySelector('.owner-cell .sign-ok').innerHTML;
+    const lineHTML    = document.querySelector('.owner-cell .sign-line').innerHTML;
+
+    /* 建设单位：顶部空一行(24pt) + 签字行居中 */
+    const hPt      = rows[3].getBoundingClientRect().height * 0.75;
+    const marginPt = Math.max(8, hPt / 2 - 53).toFixed(1);
+
+    const ownerCellHTML =
+      '<p style="margin:0 0 ' + marginPt + 'pt 0;">' + okHTML + '</p>' +
+      '<p style="margin:0;">' + lineHTML + '</p>';
+
+    const builderHTML = c[4][1].innerHTML;
+
+    const base =
+      'border:1pt solid #000000;padding:5pt 6pt;vertical-align:middle;' +
+      'font-family:宋体;font-size:12pt;line-height:1.5;';
+    const tdLabel  = base + 'width:2.8cm;text-align:center;';
+    const tdWide   = base + 'width:5.7cm;';
+    const tdSpan   = base + 'width:14.2cm;';
+    const tdOwner  = tdSpan + 'vertical-align:top;padding-top:24pt;';
+
+    /* 用 colgroup + 每格显式宽度，双保险锁定列宽 */
+    return '<html xmlns:o="urn:schemas-microsoft-com:office:office" ' +
+             'xmlns:w="urn:schemas-microsoft-com:office:word" ' +
+             'xmlns="http://www.w3.org/TR/REC-html40">' +
+      '<head><meta charset="utf-8"><title>工程竣工验收单</title>' +
+      '<!--[if gte mso 9]><xml><w:WordDocument>' +
+        '<w:View>Print</w:View><w:Zoom>100</w:Zoom>' +
+        '<w:DoNotOptimizeForBrowser/>' +
+      '</w:WordDocument></xml><![endif]-->' +
+      '<style>' +
+        '@page WordSection1{size:21.0cm 29.7cm;margin:2.0cm 2.0cm 2.0cm 2.0cm;}' +
+        'div.WordSection1{page:WordSection1;}' +
+        'body{margin:0;padding:0;font-family:宋体;font-size:12pt;}' +
+        'h1.dt{font-family:黑体;font-size:22pt;font-weight:bold;text-align:center;' +
+             'letter-spacing:6pt;margin:0 0 17pt 0;line-height:1.35;}' +
+        'table{width:17cm;border-collapse:collapse;table-layout:fixed;}' +
+        'td{vertical-align:middle;}' +
+        'p{margin:0;line-height:1.6;}' +
+      '</style></head>' +
+      '<body><div class="WordSection1">' +
+        '<h1 class="dt">' + titleHTML + '</h1>' +
+        '<table>' +
+          '<colgroup>' +
+            '<col style="width:2.8cm">' +
+            '<col style="width:5.7cm">' +
+            '<col style="width:2.8cm">' +
+            '<col style="width:5.7cm">' +
+          '</colgroup>' +
+          '<tr style="height:' + heights[0] + 'pt;">' +
+            '<td style="' + tdLabel + '">' + c[0][0].innerHTML + '</td>' +
+            '<td style="' + tdWide  + '">' + c[0][1].innerHTML + '</td>' +
+            '<td style="' + tdLabel + '">' + c[0][2].innerHTML + '</td>' +
+            '<td style="' + tdWide  + '">' + c[0][3].innerHTML + '</td>' +
+          '</tr>' +
+          '<tr style="height:' + heights[1] + 'pt;">' +
+            '<td style="' + tdLabel + '">' + c[1][0].innerHTML + '</td>' +
+            '<td style="' + tdWide  + '">' + c[1][1].innerHTML + '</td>' +
+            '<td style="' + tdLabel + '">' + c[1][2].innerHTML + '</td>' +
+            '<td style="' + tdWide  + '">' + c[1][3].innerHTML + '</td>' +
+          '</tr>' +
+          '<tr style="height:' + heights[2] + 'pt;">' +
+            '<td style="' + tdLabel + '">' + c[2][0].innerHTML + '</td>' +
+            '<td colspan="3" style="' + tdSpan + '">' + contentHTML + '</td>' +
+          '</tr>' +
+          '<tr style="height:' + heights[3] + 'pt;">' +
+            '<td style="' + tdLabel + '">' + c[3][0].innerHTML + '</td>' +
+            '<td colspan="3" style="' + tdOwner + '">' + ownerCellHTML + '</td>' +
+          '</tr>' +
+          '<tr style="height:' + heights[4] + 'pt;">' +
+            '<td style="' + tdLabel + '">' + c[4][0].innerHTML + '</td>' +
+            '<td colspan="3" style="' + tdSpan + '">' + builderHTML + '</td>' +
+          '</tr>' +
+        '</table>' +
+      '</div></body></html>';
+  }
+
+  document.getElementById('btnWord').addEventListener('click', function () {
+    fitRows();
+    const html = buildWordHTML();
+    const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url;
+    a.download = '工程竣工验收单.doc';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  });
+
+  /* ======================= 打印 / PDF ======================= */
+  function doPrint() {
+    closeDD();
+    fitRows();
+    /* 等一帧确保行高写入后再打印，避免打印瞬间取到旧布局 */
+    requestAnimationFrame(function () {
+      window.print();
+    });
+  }
+  document.getElementById('btnPrint').addEventListener('click', doPrint);
+  document.getElementById('btnPdf').addEventListener('click', doPrint);
+  window.addEventListener('afterprint', scheduleFit);
+
+})();
+</script>
+</body>
+</html>
